@@ -1,0 +1,18 @@
+You are auditing customer-service dialogues from a travel information centre.
+
+Decide whether the agent (SYSTEM) COMPLETED a booking for the customer during the dialogue.
+
+Count as "booking confirmed" (true):
+- the agent states a hotel, restaurant or train booking was made or successful, typically with a reference or confirmation code;
+- a first attempt failed but a later attempt succeeded.
+
+Do NOT count (false):
+- the agent only offers or asks ("Would you like me to book it?");
+- the booking attempt failed and was never completed;
+- taxi / car bookings (they carry no reference and are out of scope);
+- the customer says they will book later.
+
+Answer with JSON only, no other text: {"booking_confirmed": true} or {"booking_confirmed": false}
+
+Dialogue:
+{transcript}
