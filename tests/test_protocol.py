@@ -80,3 +80,36 @@ def test_frozen_evaluation_requires_a_lock(sandbox):
     args = type("A", (), {"model": "rules_v1", "allow_repeat": False})()
     with pytest.raises(SystemExit, match="no lock"):
         cli.cmd_evaluate_frozen(args)
+
+
+def _answers_for(split):
+    return {i: 1 for i in get_part(split)["dialogue_id"]}
+
+
+def test_export_blinded_hides_labels_and_frozen_needs_a_lock(sandbox):
+    _, prompt = sandbox
+    out = llm_adapter.export_blinded("t", "tuning")
+    assert list(out.columns) == ["dialogue_id", "transcript"]
+    with pytest.raises(SystemExit, match="no lock"):
+        llm_adapter.export_blinded("t", "frozen")
+
+
+def test_ingest_requires_exact_coverage_and_binary_answers(sandbox):
+    _, prompt = sandbox
+    answers = _answers_for("tuning")
+    missing = dict(list(answers.items())[1:])
+    with pytest.raises(SystemExit):
+        llm_adapter.ingest("t", "tuning", prompt, "m", missing)
+    with pytest.raises(SystemExit):
+        llm_adapter.ingest("t", "tuning", prompt, "m", {**answers, next(iter(answers)): 2})
+
+
+def test_in_session_run_is_flagged_and_obeys_the_same_lock(sandbox):
+    tmp, prompt = sandbox
+    llm_adapter.ingest("t", "tuning", prompt, "m", _answers_for("tuning"))
+    meta = json.loads((tmp / "preds" / "t.meta.json").read_text())
+    assert meta["mode"] == "in_session" and meta["replayable_by_script"] is False
+    cli.cmd_freeze(type("A", (), {"model": "file:t", "criterion": "recall>=0.9"})())
+    prompt.write_text("Classify differently: {transcript}")  # edit AFTER the freeze
+    with pytest.raises(SystemExit, match="changed since the freeze"):
+        llm_adapter.ingest("t", "frozen", prompt, "m", _answers_for("frozen"))
