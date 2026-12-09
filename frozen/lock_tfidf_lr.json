@@ -1,0 +1,25 @@
+{
+ "model": "tfidf_lr",
+ "config_hash": "a889b350d422c73e12c97f124cca824b95a414ee05241cafe9df80185e500c80",
+ "config": {
+  "name": "tfidf_lr",
+  "params": {
+   "ngram_range": [
+    1,
+    2
+   ],
+   "min_df": 2,
+   "C": 1.0,
+   "seed": 0
+  },
+  "source_sha256": "866d5d2ab40a8db85dd7d9c04bb0272e3464e947fb8f98ede018dc1611758542",
+  "train_ids_sha256": "1a711f4e704217d7f006d439d6ea8e35170b43e0f4062bb142ccc064d8104372"
+ },
+ "criterion": {
+  "precision": 0.95,
+  "recall": 0.95
+ },
+ "criterion_written_before_frozen_eval": true,
+ "frozen_sha256": "3b287e8fbe8ad6d27889868b110f68779b369607688060c207ac8c3a6f9cfa6c",
+ "frozen_at": "2026-12-09T09:58:19+00:00"
+}

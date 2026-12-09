@@ -1,0 +1,2 @@
+{"event": "evaluated", "model": "rules_v1", "config_hash": "1a75f6b32b8c0465ce64a80108be063ab866fa27c475244fde096fcf452266a0", "at": "2026-12-09T09:58:20+00:00", "n": 256}
+{"event": "evaluated", "model": "tfidf_lr", "config_hash": "a889b350d422c73e12c97f124cca824b95a414ee05241cafe9df80185e500c80", "at": "2026-12-09T09:58:21+00:00", "n": 256}

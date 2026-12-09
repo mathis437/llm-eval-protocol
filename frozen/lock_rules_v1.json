@@ -1,0 +1,15 @@
+{
+ "model": "rules_v1",
+ "config_hash": "1a75f6b32b8c0465ce64a80108be063ab866fa27c475244fde096fcf452266a0",
+ "config": {
+  "name": "rules_v1",
+  "source_sha256": "e7cbed86561b390cb55dc496bcbbc3e4bc977ef47f1497db71f6fac548555a55"
+ },
+ "criterion": {
+  "precision": 0.95,
+  "recall": 0.95
+ },
+ "criterion_written_before_frozen_eval": true,
+ "frozen_sha256": "3b287e8fbe8ad6d27889868b110f68779b369607688060c207ac8c3a6f9cfa6c",
+ "frozen_at": "2026-12-09T09:58:17+00:00"
+}
