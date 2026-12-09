@@ -5,6 +5,8 @@ tune             score a model on the TUNING set (free to repeat); dumps its err
 freeze           lock a model's config hash + acceptance criterion BEFORE touching the frozen set
 evaluate-frozen  score the locked model on the FROZEN set, once
 llm-run          run an LLM over a split and write predictions (frozen split is lock-guarded)
+llm-export       in-session mode: write the split's transcripts WITHOUT labels (frozen needs the lock)
+llm-ingest       in-session mode: read {dialogue_id: 0|1} answers and write predictions (same guards)
 figures          redraw confusion figures from saved frozen predictions (no re-scoring)
 compare          paired McNemar test between two models already scored on the frozen set
 """
@@ -178,6 +180,24 @@ def cmd_llm_run(args) -> None:
     print(f"predictions for the {args.split} split written to {out.relative_to(ROOT)}")
 
 
+def cmd_llm_export(args) -> None:
+    from .llm_adapter import export_blinded
+
+    df = export_blinded(args.tag, args.split)
+    pathlib.Path(args.out).write_text(
+        "\n".join(f"### {i}\n{t}\n" for i, t in zip(df["dialogue_id"], df["transcript"]))
+    )
+    print(f"{len(df)} blinded transcripts written to {args.out}")
+
+
+def cmd_llm_ingest(args) -> None:
+    from .llm_adapter import ingest
+
+    answers = {str(k): int(v) for k, v in json.loads(pathlib.Path(args.answers).read_text()).items()}
+    out = ingest(args.tag, args.split, ROOT / args.prompt, args.model, answers)
+    print(f"{len(answers)} in-session answers for the {args.split} split written to {out.relative_to(ROOT)}")
+
+
 def cmd_compare(args) -> None:
     a = pd.read_csv(ROOT / "reports" / f"frozen_preds_{args.a.replace(':', '_')}.csv")
     b = pd.read_csv(ROOT / "reports" / f"frozen_preds_{args.b.replace(':', '_')}.csv")
@@ -211,6 +231,18 @@ def main(argv=None) -> None:
     r.add_argument("--split", choices=["tuning", "frozen"], required=True)
     r.add_argument("--temperature", type=float, default=0.0)
     r.set_defaults(fn=cmd_llm_run)
+    x = sub.add_parser("llm-export", help="in-session mode: transcripts without labels")
+    x.add_argument("--tag", required=True)
+    x.add_argument("--split", choices=["tuning", "frozen"], required=True)
+    x.add_argument("--out", required=True)
+    x.set_defaults(fn=cmd_llm_export)
+    i = sub.add_parser("llm-ingest", help="in-session mode: answers JSON -> predictions")
+    i.add_argument("--tag", required=True)
+    i.add_argument("--prompt", required=True, help="path relative to the project root")
+    i.add_argument("--model", required=True, help="model name recorded in the meta file")
+    i.add_argument("--split", choices=["tuning", "frozen"], required=True)
+    i.add_argument("--answers", required=True, help="JSON file {dialogue_id: 0|1}")
+    i.set_defaults(fn=cmd_llm_ingest)
     sub.add_parser("figures", help="redraw confusion figures from saved frozen predictions").set_defaults(fn=cmd_figures)
     c = sub.add_parser("compare")
     c.add_argument("--a", required=True)
