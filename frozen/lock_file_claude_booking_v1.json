@@ -1,0 +1,23 @@
+{
+ "model": "file:claude_booking_v1",
+ "config_hash": "3cd4f60a02cbed5b5974b8144263ddcccd8d24d6681f48f4dc5d7b63d2d933b5",
+ "config": {
+  "name": "file:claude_booking_v1",
+  "meta": {
+   "prompt_file": "booking_v1.txt",
+   "prompt_sha256": "6f26f579ef425470d182f3d9cc39c1c7f37f34702d07668d49acd29e3bf5fe6b",
+   "model": "claude-sonnet-5-5",
+   "temperature": null,
+   "max_tokens": null,
+   "mode": "in_session",
+   "replayable_by_script": false
+  }
+ },
+ "criterion": {
+  "precision": 0.9,
+  "recall": 0.9
+ },
+ "criterion_written_before_frozen_eval": true,
+ "frozen_sha256": "3b287e8fbe8ad6d27889868b110f68779b369607688060c207ac8c3a6f9cfa6c",
+ "frozen_at": "2026-12-09T10:24:46+00:00"
+}
