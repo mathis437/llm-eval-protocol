@@ -4,7 +4,7 @@ A small, reproducible harness that shows how to evaluate a text classifier (rule
 
 Everything runs offline on public data. No API key is needed to reproduce the results below.
 
-> **What is and isn't in the committed results.** The two models scored here are a hand-written rule set and a TF-IDF logistic regression. **No LLM was run for these numbers.** The harness is LLM-ready (`llm-run`, below) and applies the same lock to an LLM prompt, but running it needs your own API key.
+> **What is in the committed results.** Three models, each scored once on the frozen set: a hand-written rule set, a TF-IDF logistic regression, and **an LLM (Claude Sonnet 5.5) run in-session, not through the API**. The in-session run goes through the same lock but is *not* API-isolated and *not* replayable by script; read "LLM run" and its caveats below before quoting that number. The replicable path (`llm-run` with your own API key) is documented in "Plugging in an LLM" and has not been run here.
 
 ## Task and data
 
@@ -40,7 +40,30 @@ Candidate (`rules_v1`, chosen on the tuning set) and baseline (`tfidf_lr`, decla
 - **The TF-IDF baseline looks fine on the tuning set and is not.** It scored 97.3% accuracy on the tuning set it was trained on, 80.1% in 5-fold cross-validation on that same set, and 82.4% on the frozen set. The in-sample number was never an estimate of performance; the frozen set is what exposed it.
 - **Paired comparison:** `rules_v1` alone was right on 42 dialogues, `tfidf_lr` alone on 1 (exact McNemar, p ≈ 1e-11).
 
-Full reports: `reports/frozen_rules_v1.md`, `reports/frozen_tfidf_lr.md`. The reasoning behind each design choice, and the next steps, are in [`docs/design_decisions.md`](docs/design_decisions.md).
+Full reports: `reports/frozen_rules_v1.md`, `reports/frozen_tfidf_lr.md`, `reports/frozen_file_claude_booking_v1.md`. The reasoning behind each design choice, and the next steps, are in [`docs/design_decisions.md`](docs/design_decisions.md).
+
+## LLM run (in-session, with caveats)
+
+An LLM (Claude Sonnet 5.5) classified the dialogues from `prompts/booking_v1.txt`, the same prompt the API path uses. It went through the same protocol: transcripts exported **without labels** (`llm-export`: only `dialogue_id` and `transcript`), answers ingested (`llm-ingest`), the model frozen, then one scored pass on the frozen set. The criterion for this run was fixed at freeze time and is **looser than the one used for the two other models** (precision ≥ 90% and recall ≥ 90%, the CLI default, against 95% for the others). Do not compare pass/fail across rows; compare the intervals.
+
+| Frozen set | TP | FN | FP | TN | Precision (95% CI) | Recall (95% CI) | Accuracy (95% CI) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| LLM, in-session (`file:claude_booking_v1`) | 142 | 0 | 3 | 111 | 97.9% (94.1–99.3) | 100.0% (97.4–100.0) | 98.8% (96.6–99.6) |
+
+<p><img src="reports/confusion_file_claude_booking_v1.png" alt="Confusion matrix of the in-session LLM run on the frozen set" width="360"></p>
+
+- **Tuning set** (256, same prompt, never edited after reading the errors): 253/256 correct, precision 97.9%, recall 100%.
+- **Against `rules_v1`:** exact McNemar, the LLM alone right on 1 dialogue, `rules_v1` alone on 0 (p = 1.0). Statistically a tie. Against `tfidf_lr`: 42 vs 0 (p ≈ 5e-13).
+- **The 3 frozen errors are all false positives, and `rules_v1` makes the same 3** (`PMUL1586`, `PMUL4468`, `SSNG0335`). In two of them the system turn states a confirmation code or a successful booking while the annotation says no booking; the third is an offer with a reference code the customer accepted. That points to label noise rather than a model weakness, but I did not re-label anything. The three tuning-set errors have the same shape.
+
+**Why this is weaker evidence than the API path:**
+
+1. **Not isolated.** The model that classified the data is the one that built this repository. It had read the README, the tuning log and the rules, and had seen the label definition. Its answers were produced without the label column, but isolation is by discipline, not by construction.
+2. **No temperature or token control**, so the run is not reproducible by script. The meta file records `mode: in_session` and `replayable_by_script: false` and is part of the lock.
+3. **Single run, one transcript at a time read in batches**, no repeat to measure run-to-run variation.
+4. **The prompt reflects tuning-set observations** (taxi bookings, retries) and the corpus is templated, scripted dialogue, so a high score says little about real calls.
+
+The result is useful as a demonstration that the protocol handles an LLM and as a plausible upper reference, not as a benchmark of the model. `llm-run` is the clean version: a fresh API call per dialogue, fixed temperature, replayable.
 
 ## Tuning log (what actually happened)
 
@@ -83,6 +106,8 @@ The committed `splits/`, `frozen/` and `reports/` are the outputs of exactly the
 
 ## Plugging in an LLM
 
+Replicable path, not run in this repository (needs your own API key):
+
 ```bash
 pip install anthropic && export ANTHROPIC_API_KEY=...
 python -m llmeval llm-run --tag booking_v1 --prompt prompts/booking_v1.txt --model <api-model-name> --split tuning
@@ -95,6 +120,19 @@ python -m llmeval compare --a file:booking_v1 --b rules_v1
 
 `llm-run --split frozen` is refused unless the model was frozen and the prompt, model name and temperature still match the lock. The prompt's definition was written from the tuning-set observations (taxi bookings and retries). Output is strict JSON; anything unparseable raises instead of being guessed.
 
+In-session path (what produced the LLM row above), for a chat-based assistant instead of an API key:
+
+```bash
+python -m llmeval llm-export --tag claude_booking_v1 --split tuning --out tuning.txt   # no labels in the export
+# the assistant answers {dialogue_id: 0|1} -> answers.json
+python -m llmeval llm-ingest --tag claude_booking_v1 --prompt prompts/booking_v1.txt --model <name> --split tuning --answers answers.json
+python -m llmeval tune --model file:claude_booking_v1
+python -m llmeval freeze --model file:claude_booking_v1
+python -m llmeval llm-export --tag claude_booking_v1 --split frozen --out frozen.txt     # refused without a lock
+python -m llmeval llm-ingest ... --split frozen --answers frozen_answers.json
+python -m llmeval evaluate-frozen --model file:claude_booking_v1
+```
+
 ## Layout
 
 ```
@@ -103,6 +141,6 @@ scripts/        dataset builder (public MultiWOZ 2.2)
 prompts/        LLM prompt, versioned and hashed at freeze time
 data/           dialogues.csv (512 rows)
 splits/ frozen/ reports/   split ids + fingerprint, locks + access log, frozen-set reports
-tests/          metrics, models, protocol guards (run in CI on Python 3.10 and 3.12)
+tests/          metrics, models, protocol guards, in-session mode (run in CI on Python 3.10 and 3.12)
 docs/           design decisions and next steps
 ```
