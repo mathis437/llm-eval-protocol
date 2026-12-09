@@ -1,0 +1,24 @@
+[project]
+name = "llmeval-protocol"
+version = "0.1.0"
+description = "Tuning set / frozen set evaluation protocol for text classifiers, with confusion matrices and confidence intervals"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=1.26",
+  "pandas>=2.1",
+  "scikit-learn>=1.4",
+  "scipy>=1.11",
+  "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+llm = ["anthropic>=0.40"]
+
+# The harness reads data/, splits/ and frozen/ relative to the repository root:
+# run it from a clone (python -m llmeval ...), not as an installed package.
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
